@@ -4,6 +4,8 @@
 
 A turn-based 3D shoe throwing game built with TypeScript and Three.js, inspired by retro PS1-era gaming aesthetics.
 
+**Play it online:** https://dnxjcui.github.io/shoes/ (keyboard required, best on desktop)
+
 ![Game Status](https://img.shields.io/badge/Status-Playable-brightgreen)
 ![Version](https://img.shields.io/badge/Version-v0.1-blue)
 ![Tech Stack](https://img.shields.io/badge/Tech-TypeScript%20%7C%20Three.js%20%7C%20GSAP-orange)
