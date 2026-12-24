@@ -68,6 +68,8 @@ npm run dev
 | **Spacebar** | Throw a shoe (0.5s cooldown) |
 | **K** | Toggle first-person / third-person camera |
 
+The arena is a pixel-art recreation of the 2008 Baghdad press conference room: banded stone walls, wooden podiums, US and Iraqi flags, and rows of seated press. Everything in it (room, audience, shoes) is drawn in code in `src/scene/`.
+
 ### Gameplay Loop
 
 1. **Your turn**: Bush wanders behind his podium. Line up and throw your 2 shoes. Shoes that hit the podium are blocked, and 20% of the time he ducks.

@@ -3,6 +3,8 @@ import { gsap } from 'gsap'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { InputSystem } from './Input'
 import { Hud } from './Hud'
+import { PressRoom, createPodium, createMicrophone } from '../scene/PressRoom'
+import { shoeTexture, emblemTexture } from '../scene/PixelArt'
 
 // ---------- Rules ----------
 const MAX_HEALTH = 3
@@ -16,12 +18,14 @@ const TURN_PAUSE_SECONDS = 1.6
 const THROW_COOLDOWN_SECONDS = 0.5
 
 // ---------- World layout ----------
-const CAT_LIMIT_X = 1.5
-const BUSH_LIMIT_X = 1.5
+const CAT_LIMIT_X = 1.2
+const BUSH_LIMIT_X = 1.3
+/** Narrow (portrait) windows widen the view so the seated press stay in frame */
+const MIN_HORIZONTAL_FOV = 65
+const BASE_FOV = 60
 const BUSH_Z = 8
 const BUSH_HEIGHT = 1.85
 const PODIUM_Z = BUSH_Z - 0.65
-const PODIUM_SIZE = new THREE.Vector3(0.9, 1.1, 0.45)
 const BUSH_DUCK_DEPTH = 0.95
 /** Turns the model to face the cat (looking down -z) */
 const BUSH_MODEL_YAW = Math.PI
@@ -34,7 +38,8 @@ const TP_LOOK_AT_Y = 0.9
 
 // ---------- Shoes ----------
 const GRAVITY = 9.6
-const SHOE_GROUND_Y = 0.05
+const SHOE_GROUND_Y = 0.12
+const SHOE_SPRITE_SIZE = new THREE.Vector2(0.5, 0.25)
 const SHOE_LINGER_SECONDS = 1.0
 const PLAYER_SHOE_SPEED_Z = 8
 const PLAYER_SHOE_SPEED_Y = 5
@@ -44,7 +49,7 @@ type GameState = 'TITLE' | 'PLAYER_TURN' | 'BUSH_TURN' | 'TURN_PAUSE' | 'GAME_OV
 type Thrower = 'player' | 'bush'
 
 interface Shoe {
-  mesh: THREE.Mesh
+  mesh: THREE.Sprite
   thrower: Thrower
   start: THREE.Vector3
   velocity: THREE.Vector3
@@ -77,7 +82,7 @@ export class Game {
   // Bush: root moves left/right, body ducks, model is the loaded glTF
   private bushRoot = new THREE.Group()
   private bushBody = new THREE.Group()
-  private podium = new THREE.Group()
+  private podium!: THREE.Group
   private bushMaterials: THREE.MeshBasicMaterial[] = []
   private bushFlash?: gsap.core.Tween
   private bushTargetX: number = 0
@@ -102,13 +107,15 @@ export class Game {
   private lastThrowTime: number = -Infinity
 
   private shoes: Shoe[] = []
-  private readonly shoeGeometry = new THREE.BoxGeometry(0.2, 0.1, 0.4)
-  private readonly playerShoeMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513, flatShading: true })
-  private readonly bushShoeMaterial = new THREE.MeshLambertMaterial({ color: 0x1a1a1a, flatShading: true })
+  private readonly shoeTextures: Record<Thrower, THREE.Texture> = {
+    player: shoeTexture('sneaker'),
+    bush: shoeTexture('dress'),
+  }
+  private room!: PressRoom
 
   constructor() {
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(0x87CEEB)
+    this.scene.background = new THREE.Color(0x1a1410)
 
     this.renderer = new THREE.WebGLRenderer({ antialias: false })
     this.renderer.setSize(window.innerWidth, window.innerHeight)
@@ -119,11 +126,11 @@ export class Game {
 
     const aspect = window.innerWidth / window.innerHeight
 
-    this.fpCamera = new THREE.PerspectiveCamera(60, aspect, 0.1, 30)
+    this.fpCamera = new THREE.PerspectiveCamera(fovFor(aspect), aspect, 0.1, 30)
     this.fpCamera.position.set(0, 1.6, 0)
     this.fpCamera.lookAt(0, 1.4, BUSH_Z)
 
-    this.tpCamera = new THREE.PerspectiveCamera(60, aspect, 0.1, 30)
+    this.tpCamera = new THREE.PerspectiveCamera(fovFor(aspect), aspect, 0.1, 30)
     this.tpCamera.position.set(0, TP_CAMERA_HEIGHT, TP_CAMERA_Z)
     this.tpCamera.lookAt(0, TP_LOOK_AT_Y, 0)
 
@@ -143,45 +150,18 @@ export class Game {
   // =====================================================================
 
   private setupScene(): void {
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(40, 40),
-      new THREE.MeshBasicMaterial({ color: 0x4a7c59 })
-    )
-    ground.rotation.x = -Math.PI / 2
-    ground.position.z = 5
-    this.scene.add(ground)
+    this.room = new PressRoom(this.scene)
 
-    this.addReferenceBlocks()
-
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x4a7c59, 1.5))
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5)
-    directionalLight.position.set(3, 10, -4)
-    directionalLight.target.position.set(0, 0, BUSH_Z)
-    this.scene.add(directionalLight)
-    this.scene.add(directionalLight.target)
+    // Warm interior light for the few lit (Lambert) props; the room itself is unlit pixel art
+    this.scene.add(new THREE.HemisphereLight(0xfff1d6, 0x5e1a1d, 1.6))
+    const keyLight = new THREE.DirectionalLight(0xffe8c0, 1.2)
+    keyLight.position.set(2, 6, -2)
+    keyLight.target.position.set(0, 0, BUSH_Z)
+    this.scene.add(keyLight)
+    this.scene.add(keyLight.target)
 
     this.createCat()
     this.createBush()
-  }
-
-  /** Static lane markers that make sideways movement readable */
-  private addReferenceBlocks(): void {
-    for (let i = -4; i <= 4; i += 2) {
-      const block = new THREE.Mesh(
-        new THREE.BoxGeometry(0.2, 0.5, 0.2),
-        new THREE.MeshBasicMaterial({ color: i === 0 ? 0xff0000 : 0x888888 })
-      )
-      block.position.set(i, 0.25, 2)
-      this.scene.add(block)
-    }
-
-    const laneGeometry = new THREE.BoxGeometry(10, 0.05, 0.1)
-    const laneMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
-    for (const z of [-1, 1, 3]) {
-      const lane = new THREE.Mesh(laneGeometry, laneMaterial)
-      lane.position.set(0, 0.01, z)
-      this.scene.add(lane)
-    }
   }
 
   /** The player cat: a photo sprite with its background removed at load time */
@@ -211,22 +191,13 @@ export class Game {
     this.bushRoot.add(this.bushBody)
     this.scene.add(this.bushRoot)
 
-    // Podium (moves with Bush, stays put when he ducks)
-    const wood = new THREE.MeshLambertMaterial({ color: 0x6b4226, flatShading: true })
-    const panel = new THREE.MeshLambertMaterial({ color: 0x1c3f8c, flatShading: true })
-    const seal = new THREE.MeshBasicMaterial({ color: 0xf0e6c8 })
-    const stand = new THREE.Mesh(new THREE.BoxGeometry(PODIUM_SIZE.x, PODIUM_SIZE.y, PODIUM_SIZE.z), wood)
-    stand.position.y = PODIUM_SIZE.y / 2
-    const top = new THREE.Mesh(new THREE.BoxGeometry(PODIUM_SIZE.x + 0.12, 0.06, PODIUM_SIZE.z + 0.12), wood)
-    top.position.y = PODIUM_SIZE.y
-    const front = new THREE.Mesh(new THREE.BoxGeometry(PODIUM_SIZE.x * 0.8, PODIUM_SIZE.y * 0.7, 0.02), panel)
-    front.position.set(0, PODIUM_SIZE.y * 0.5, -PODIUM_SIZE.z / 2 - 0.01)
-    const emblem = new THREE.Mesh(new THREE.CircleGeometry(0.17, 12), seal)
-    emblem.position.set(0, PODIUM_SIZE.y * 0.6, -PODIUM_SIZE.z / 2 - 0.025)
-    emblem.rotation.y = Math.PI
-    this.podium.add(stand, top, front, emblem)
+    // Podium and mic move with Bush but stay put when he ducks
+    this.podium = createPodium(emblemTexture())
     this.podium.position.z = PODIUM_Z - BUSH_Z
     this.bushRoot.add(this.podium)
+    const mic = createMicrophone()
+    mic.position.z = PODIUM_Z - BUSH_Z + 0.1
+    this.bushRoot.add(mic)
 
     const loader = new GLTFLoader()
     loader.load(
@@ -267,8 +238,10 @@ export class Game {
 
   private setupEventListeners(): void {
     window.addEventListener('resize', () => {
+      const aspect = window.innerWidth / window.innerHeight
       for (const camera of [this.fpCamera, this.tpCamera]) {
-        camera.aspect = window.innerWidth / window.innerHeight
+        camera.aspect = aspect
+        camera.fov = fovFor(aspect)
         camera.updateProjectionMatrix()
       }
       this.renderer.setSize(window.innerWidth, window.innerHeight)
@@ -430,6 +403,7 @@ export class Game {
     this.updateCat(deltaTime)
     this.updateBush(deltaTime)
     this.updateShoes(deltaTime)
+    this.room.update(this.gameTime)
   }
 
   private updateCat(deltaTime: number): void {
@@ -520,15 +494,19 @@ export class Game {
   }
 
   private spawnShoe(thrower: Thrower, start: THREE.Vector3, velocity: THREE.Vector3): void {
-    const material = thrower === 'player' ? this.playerShoeMaterial : this.bushShoeMaterial
-    const mesh = new THREE.Mesh(this.shoeGeometry, material)
+    // Each shoe gets its own material so it can spin independently
+    const material = new THREE.SpriteMaterial({ map: this.shoeTextures[thrower], alphaTest: 0.5 })
+    const mesh = new THREE.Sprite(material)
+    mesh.scale.set(SHOE_SPRITE_SIZE.x, SHOE_SPRITE_SIZE.y, 1)
     mesh.position.copy(start)
     this.scene.add(mesh)
     this.shoes.push({ mesh, thrower, start, velocity, startTime: this.gameTime, landedAt: null })
   }
 
   private removeShoe(index: number): void {
-    this.scene.remove(this.shoes[index].mesh)
+    const { mesh } = this.shoes[index]
+    this.scene.remove(mesh)
+    mesh.material.dispose()
     this.shoes.splice(index, 1)
   }
 
@@ -551,8 +529,7 @@ export class Game {
         shoe.start.y + shoe.velocity.y * t - 0.5 * GRAVITY * t * t,
         shoe.start.z + shoe.velocity.z * t
       )
-      mesh.rotation.x += deltaTime * Math.PI * 2 * Math.sign(shoe.velocity.z)
-      mesh.rotation.z += deltaTime * Math.PI * 1.4
+      mesh.material.rotation -= deltaTime * Math.PI * 3
 
       if (shoe.thrower === 'player') {
         if (this.podiumBox.containsPoint(mesh.position)) {
@@ -588,7 +565,9 @@ export class Game {
   private landShoe(shoe: Shoe): void {
     shoe.landedAt = this.gameTime
     gsap.to(shoe.mesh.position, { y: SHOE_GROUND_Y, duration: 0.25, ease: 'power2.in' })
-    gsap.to(shoe.mesh.rotation, { x: 0, z: 0, duration: 0.25 })
+    // Settle flat on its sole
+    const turns = Math.round(shoe.mesh.material.rotation / (Math.PI * 2))
+    gsap.to(shoe.mesh.material, { rotation: turns * Math.PI * 2, duration: 0.25 })
   }
 
   private duck(): void {
@@ -603,6 +582,7 @@ export class Game {
     this.bushHealth = Math.max(0, this.bushHealth - 1)
     this.hud.setHealth(this.playerHealth, this.bushHealth, MAX_HEALTH)
     this.hud.showBanner(this.bushHealth > 0 ? 'DIRECT HIT!' : 'KNOCKOUT!')
+    this.room.react(this.gameTime)
 
     this.bushFlash?.kill()
     const tint = { g: 0.2 }
@@ -689,6 +669,14 @@ export class Game {
   public render(): void {
     this.renderer.render(this.scene, this.currentCamera)
   }
+}
+
+/** Vertical FOV that keeps at least MIN_HORIZONTAL_FOV degrees across */
+function fovFor(aspect: number): number {
+  const minVertical = THREE.MathUtils.radToDeg(
+    2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(MIN_HORIZONTAL_FOV) / 2) / aspect)
+  )
+  return Math.max(BASE_FOV, minVertical)
 }
 
 const CREDITS = 'Bush model based on "Low Poly Fox Mulder XFiles PS1 Style" by BitHack (sketchfab.com/bithack), CC-BY-4.0'
