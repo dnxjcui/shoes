@@ -20,5 +20,5 @@ function animate(currentTime: number) {
 
 requestAnimationFrame(animate)
 
-console.log('🐱 Cat vs Bush Shoe Thrower - Ready to Play!')
+console.log('🐱 Shoe Thrower - Ready to Play!')
 console.log('Controls: A/D move, Space throw, K camera')

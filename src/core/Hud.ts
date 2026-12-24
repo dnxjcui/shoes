@@ -18,7 +18,7 @@ export class Hud {
       <div class="hud-top">
         <div class="hud-side">YOU <span class="hearts" data-player></span></div>
         <div class="hud-round"></div>
-        <div class="hud-side">BUSH <span class="hearts" data-bush></span></div>
+        <div class="hud-side">TARGET <span class="hearts" data-bush></span></div>
       </div>
       <div class="hud-shoes"></div>
       <div class="hud-banner"></div>
@@ -63,6 +63,10 @@ export class Hud {
 
   /** Full-screen panel (title / game over); pass null to hide */
   public showOverlay(html: string | null): void {
+    if (html !== null) {
+      window.clearTimeout(this.bannerTimer)
+      this.banner.classList.remove('visible')
+    }
     this.overlay.innerHTML = html ?? ''
     this.overlay.classList.toggle('visible', html !== null)
     this.root.classList.toggle('in-menu', html !== null)

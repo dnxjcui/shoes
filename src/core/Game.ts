@@ -142,7 +142,7 @@ export class Game {
     this.setupEventListeners()
     this.showTitle()
 
-    console.log('🐱 Cat vs Bush - Game Initialized!')
+    console.log('🐱 Shoe Thrower - Game Initialized!')
   }
 
   // =====================================================================
@@ -229,10 +229,10 @@ export class Game {
         })
 
         this.bushBody.add(model)
-        console.log('🇺🇸 Bush model loaded')
+        console.log('🎯 Target model loaded')
       },
       undefined,
-      (error) => console.error('Failed to load Bush model', error)
+      (error) => console.error('Failed to load target model', error)
     )
   }
 
@@ -255,11 +255,11 @@ export class Game {
   private showTitle(): void {
     this.state = 'TITLE'
     this.hud.showOverlay(`
-      <h1>CAT vs BUSH</h1>
+      <h1>SHOE THROWER</h1>
       <p class="tagline">Practice throwing shoes at bad people.</p>
       <p class="story">
         It's the farewell press conference and you've brought two shoes.
-        Knock off all three of Bush's hearts before he throws them back at you.
+        Knock off all three of his hearts before he throws them back at you.
         Watch out: he ducks.
       </p>
       <p class="controls">A / D or ← / → move &nbsp;·&nbsp; SPACE throw &nbsp;·&nbsp; K switch camera</p>
@@ -309,24 +309,17 @@ export class Game {
 
   private endGame(): void {
     this.state = 'GAME_OVER'
-    let title: string
-    let message: string
-    if (this.bushHealth <= 0) {
-      title = 'MISSION ACCOMPLISHED'
-      message = 'Bush is down. The press corps will be talking about this for years.'
-    } else if (this.playerHealth <= 0) {
-      title = 'YOU GOT SHOED'
-      message = 'Bush wins this one. Fool me once…'
-    } else {
-      title = 'YOU SURVIVED'
-      message = `Three rounds and you're still standing. Bush has ${this.bushHealth} ♥ left — go again and finish the job.`
-    }
+    // Only a knockout counts as a win; running out of hearts or rounds gets the quote
+    const content = this.bushHealth <= 0
+      ? `<h1>Congratulations!</h1>
+         <p class="story">You can't rewrite history but at least you can be satisfied today.</p>`
+      : `<h1 class="quote">“My only regret is that I only had two shoes.”</h1>
+         <p class="attribution">— Muntadhar al-Zaidi, journalist</p>`
     this.hud.setShoes(null, SHOES_PER_TURN)
     window.setTimeout(() => {
       if (this.state !== 'GAME_OVER') return
       this.hud.showOverlay(`
-        <h1>${title}</h1>
-        <p class="story">${message}</p>
+        ${content}
         <p class="prompt">PRESS SPACE TO PLAY AGAIN</p>
       `)
     }, 900)
@@ -679,7 +672,7 @@ function fovFor(aspect: number): number {
   return Math.max(BASE_FOV, minVertical)
 }
 
-const CREDITS = 'Bush model based on "Low Poly Fox Mulder XFiles PS1 Style" by BitHack (sketchfab.com/bithack), CC-BY-4.0'
+const CREDITS = 'Character model based on "Low Poly Fox Mulder XFiles PS1 Style" by BitHack (sketchfab.com/bithack), CC-BY-4.0'
 
 function removeEdgeBackground(image: HTMLImageElement, tolerance: number = 28): HTMLCanvasElement {
   const canvas = document.createElement('canvas')

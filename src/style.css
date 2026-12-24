@@ -102,6 +102,19 @@ canvas {
   color: #ffd23f;
 }
 
+.hud-overlay h1.quote {
+  max-width: 820px;
+  font-size: clamp(26px, 5vw, 48px);
+  font-style: italic;
+  line-height: 1.25;
+}
+
+.hud-overlay .attribution {
+  margin: 0;
+  font-size: clamp(16px, 2.5vw, 20px);
+  color: #ccc;
+}
+
 .hud-overlay .tagline {
   margin: 0;
   font-size: clamp(16px, 3vw, 22px);
