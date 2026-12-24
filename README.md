@@ -32,18 +32,9 @@ Cat vs Bush Shoe Thrower is a physics-based turn-based combat game where players
 ### Installation & Setup
 
 ```bash
-# Clone or create the project
-npm create vite@latest shoe-thrower -- --template vanilla-ts
-cd shoe-thrower
-
-# Install dependencies
+git clone <this-repo>
+cd shoes
 npm install
-npm install three @types/three gsap spritesheet-js
-
-# Create directory structure
-mkdir -p src/systems public/sprites public/models
-
-# Start development server
 npm run dev
 ```
 
@@ -73,27 +64,17 @@ npm run dev
 
 | Input | Action |
 |-------|--------|
-| **Arrow Keys** / **A/D** | Move camera left/right (clamped -5 to +5) |
-| **Spacebar** | Throw shoe (2 per turn) |
-| **1** | Switch to Player camera view |
-| **2** | Switch to NPC camera view |
-| **3** | Switch to Overhead camera view |
+| **A / D** or **← / →** | Move the cat left/right |
+| **Spacebar** | Throw a shoe (0.5s cooldown) |
+| **K** | Toggle first-person / third-person camera |
 
 ### Gameplay Loop
 
-1. **Player Turn**: Move camera to aim, throw 2 shoes with spacebar
-2. **Enemy Turn**: Camera auto-switches to enemy POV, enemy attacks (60% hit chance)
-3. **Round End**: Target repositions randomly, new round begins
-4. **Victory**: Reduce enemy health to 0 or survive 3 rounds
-5. **Defeat**: Player health reaches 0
-
-### Game Mechanics
-
-- **Health**: Both players start with 3 hearts (❤️❤️❤️)
-- **Damage**: Each successful shoe hit deals 1 damage
-- **Accuracy**: Player aims manually, enemy has 60% hit chance
-- **Rounds**: 3 rounds maximum, target moves each round
-- **Turn Limit**: 2 shoes per player turn
+1. **Your turn**: Bush wanders behind his podium. Line up and throw your 2 shoes. Shoes that hit the podium are blocked, and 20% of the time he ducks.
+2. **Bush's turn**: The camera swings around behind Bush and he throws 2 shoes back. 60% are aimed at you, but you can still move to dodge.
+3. **Win**: Knock off all 3 of Bush's hearts, or survive 3 rounds.
+4. **Lose**: You run out of hearts.
+5. Press **Space** on the end screen to play again.
 
 ## 🏗️ Project Structure
 
@@ -235,6 +216,10 @@ npm install
 npm run dev
 # Make changes, test, commit
 ```
+
+## 🎨 Asset Credits
+
+- Bush model based on ["Low Poly Fox Mulder XFiles PS1 Style"](https://sketchfab.com/3d-models/low-poly-fox-mulder-xfiles-ps1-style-789838d3231a49039037eb530da05f18) by [BitHack](https://sketchfab.com/bithack), licensed under [CC-BY-4.0](http://creativecommons.org/licenses/by/4.0/). Texture repainted.
 
 ## 📝 License
 
